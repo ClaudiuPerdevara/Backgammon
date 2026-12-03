@@ -12,7 +12,7 @@ class Window:
         pygame.display.set_caption("Table")
         self.clock = pygame.time.Clock()
         self.running = True
-        self.board = Board()
+        self.board = Board(self.screen.get_size())
 
     def run(self):
         while self.running:
