@@ -1,16 +1,21 @@
 import os
-
 import pygame
-
+from gui.checker import Checker
 
 class Board:
-    #   culori (R, G, B, alpha)
-    background_color = (76, 69, 65)
-    dot_color = (66, 60, 56)
+    background_color = (38, 42, 48)
+    dot_color = (48, 53, 60)
     triangle_color_white = (255, 255, 255, 40)
     triangle_color_black = (0, 0, 0, 80)
-    bar_color = (255, 255, 255, 35)
-    number_color = (255, 255, 255, 200)
+    bar_color = (255, 255, 255, 24)
+    number_color = (225, 228, 232, 180)
+    checker_white_color = (244, 238, 224)
+    checker_white_edge = (192, 184, 166)
+    checker_black_color = (232, 98, 82)
+    checker_black_edge = (168, 62, 52)
+
+    # netezire margini
+    smooth_scale = 4
 
     # punctulete
     dot_spacing = 14
@@ -18,6 +23,7 @@ class Board:
 
     # zona de joc
     play_area_height = 800
+    checker_radius = 32
 
     # triunghiuri
     tr_width = 110
@@ -51,9 +57,14 @@ class Board:
         self.background = pygame.Surface(screen_size)
         self.draw_background(self.background)
 
-        self.layer = pygame.Surface(screen_size, pygame.SRCALPHA)
-        self.draw_triangles(self.layer)
-        self.draw_bar(self.layer)
+        self.white_down = self.make_triangle(self.triangle_color_white, True)
+        self.white_up = self.make_triangle(self.triangle_color_white, False)
+        self.black_down = self.make_triangle(self.triangle_color_black, True)
+        self.black_up = self.make_triangle(self.triangle_color_black, False)
+        self.bar_image = self.make_bar()
+
+        self.white_checker = Checker(self.checker_radius, self.checker_white_color, self.checker_white_edge)
+        self.black_checker = Checker(self.checker_radius, self.checker_black_color, self.checker_black_edge)
 
     def load_font(self):
         if os.path.exists(self.number_font_path):
@@ -98,7 +109,8 @@ class Board:
 
     def draw(self, screen):
         screen.blit(self.background, (0, 0))
-        screen.blit(self.layer, (0, 0))
+        self.draw_triangles(screen)
+        self.draw_bar(screen)
         self.draw_numbers(screen)
 
     def draw_background(self, surface):
@@ -107,18 +119,42 @@ class Board:
             for y in range(0, surface.get_height(), self.dot_spacing):
                 pygame.draw.circle(surface, self.dot_color, (x, y), self.dot_radius)
 
-    def draw_triangles(self, surface):
+    def make_triangle(self, color, pointing_down):
+        s = self.smooth_scale
+        width = self.tr_width - self.tr_gap
+        height = self.tr_height
+
+        big = pygame.Surface((width * s, height * s), pygame.SRCALPHA)
+        big.fill((color[0], color[1], color[2], 0))
+        if pointing_down:
+            corners = [(0, 0), (width * s, 0), (width * s // 2, height * s)]
+        else:
+            corners = [(0, height * s), (width * s, height * s), (width * s // 2, 0)]
+        pygame.draw.polygon(big, color, corners)
+
+        return pygame.transform.smoothscale(big, (width, height))
+
+    def make_bar(self):
+        s = self.smooth_scale
+        big = pygame.Surface((self.bar_width * s, self.play_area_height * s), pygame.SRCALPHA)
+        big.fill((self.bar_color[0], self.bar_color[1], self.bar_color[2], 0))
+        pygame.draw.rect(big, self.bar_color, big.get_rect(), border_radius=self.bar_corner_radius * s)
+
+        return pygame.transform.smoothscale(big, (self.bar_width, self.play_area_height))
+
+    def draw_triangles(self, screen):
         for point in range(1, 25):
-            if point % 2 == 0:
-                color = self.triangle_color_white
+            x = self.point_slot_left(point) + self.tr_gap // 2
+            if self.is_top(point):
+                y = self.play_area_top
+                image = self.white_down if point % 2 == 0 else self.black_down
             else:
-                color = self.triangle_color_black
-            corners = self.triangle_corners(point)
+                y = self.play_area_bottom - self.tr_height
+                image = self.white_up if point % 2 == 0 else self.black_up
+            screen.blit(image, (x, y))
 
-            pygame.draw.polygon(surface, color, corners)
-
-    def draw_bar(self, surface):
-        pygame.draw.rect(surface, self.bar_color, (self.bar_left, self.play_area_top, self.bar_width, self.play_area_height), border_radius=self.bar_corner_radius)
+    def draw_bar(self, screen):
+        screen.blit(self.bar_image, (self.bar_left, self.play_area_top))
 
     def draw_numbers(self, screen):
         for point in range(1, 25):
@@ -131,3 +167,27 @@ class Board:
 
             numar_rect = numar.get_rect(center=(self.point_center_x(point), y))
             screen.blit(numar, numar_rect)
+
+    def checker_center(self, point, index):
+        x = self.point_center_x(point)
+        diameter = 2 * self.checker_radius + 1
+
+        if self.is_top(point):
+            y = self.play_area_top + self.checker_radius + index * diameter
+        else:
+            y = self.play_area_bottom - self.checker_radius - index * diameter
+        return x, y
+
+    def draw_checker(self, screen, state):
+        for point in range(1, 25):
+            owner = state.owner(point)
+            if owner is None:
+                continue
+            if owner == state.white:
+                piece = self.white_checker.surface
+            else:
+                piece = self.black_checker.surface
+
+            for idx in range(state.count(point)):
+                x, y = self.checker_center(point, idx)
+                screen.blit(piece, (x - self.checker_radius, y - self.checker_radius))

@@ -1,9 +1,10 @@
 import pygame
 from gui.board import Board
+from BoardState import BoardState
 
 class Window:
     width = 1920
-    height = 1120
+    height = 1040
     fps = 60
 
     def __init__(self):
@@ -13,6 +14,7 @@ class Window:
         self.clock = pygame.time.Clock()
         self.running = True
         self.board = Board(self.screen.get_size())
+        self.state = BoardState()
 
     def run(self):
         while self.running:
@@ -29,5 +31,6 @@ class Window:
     def draw(self):
         self.screen.fill((57, 62, 70))
         self.board.draw(self.screen)
+        self.board.draw_checker(self.screen, self.state)
         pygame.display.flip()
 
