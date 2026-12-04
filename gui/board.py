@@ -3,6 +3,22 @@ import pygame
 from gui.checker import Checker
 
 class Board:
+
+    ZARURI = {
+        1: [(0.5, 0.5)],
+        2: [(0.25, 0.25), (0.75, 0.75)],
+        3: [(0.25, 0.25), (0.5, 0.5), (0.75, 0.75)],
+        4: [(0.25, 0.25), (0.75, 0.25), (0.75, 0.75), (0.25, 0.75)],
+        5: [(0.25, 0.25), (0.75, 0.25), (0.75, 0.75), (0.25, 0.75), (0.5, 0.5)],
+        6: [(0.25, 0.25), (0.75, 0.25), (0.25, 0.5), (0.75, 0.5), (0.25, 0.75), (0.75, 0.75)],
+    }
+
+    dice_size = 56
+    dice_gap = 16
+    dice_corner_radius = 10
+    dice_color = (240, 238, 232)
+    dice_pip_color = (30, 32, 36)
+
     background_color = (38, 42, 48)
     dot_color = (48, 53, 60)
     triangle_color_white = (255, 255, 255, 40)
@@ -65,6 +81,10 @@ class Board:
 
         self.white_checker = Checker(self.checker_radius, self.checker_white_color, self.checker_white_edge)
         self.black_checker = Checker(self.checker_radius, self.checker_black_color, self.checker_black_edge)
+
+        self.dice_images = {}
+        for value in range(1,7):
+            self.dice_images[value] = self.make_dice(value)
 
     def load_font(self):
         if os.path.exists(self.number_font_path):
@@ -191,3 +211,35 @@ class Board:
             for idx in range(state.count(point)):
                 x, y = self.checker_center(point, idx)
                 screen.blit(piece, (x - self.checker_radius, y - self.checker_radius))
+
+
+    def make_dice(self, value):
+        s = self.smooth_scale
+        size = self.dice_size * s
+
+        big = pygame.Surface((size, size), pygame.SRCALPHA)
+        big.fill((self.dice_color[0], self.dice_color[1], self.dice_color[2], 0))
+        pygame.draw.rect(big, self.dice_color, big.get_rect(), border_radius=self.dice_corner_radius * s)
+
+        pip_radius = round(size * 0.09)
+
+        for fx, fy in self.ZARURI[value]:
+            pygame.draw.circle(big, self.dice_pip_color, (round(fx * size), round(fy * size)), pip_radius)
+
+        return pygame.transform.smoothscale(big, (self.dice_size, self.dice_size))
+
+    def draw_dice(self,screen, dice):
+        if len(dice.zaruri) == 0:
+            return
+
+        bar_right = self.bar_left + self.bar_width
+        center_x = (bar_right + self.play_area_right) // 2
+        center_y = (self.play_area_top + self.play_area_bottom) // 2
+
+        total_width = 2 * self.dice_size + self.dice_gap
+        x = center_x - total_width // 2
+        y = center_y - self.dice_size // 2
+
+        for value in dice.zaruri:
+            screen.blit(self.dice_images[value], (x, y))
+            x += self.dice_size + self.dice_gap
