@@ -34,7 +34,6 @@ class Images:
             self.dice[value] = self.make_dice(value)
 
         self.target_marker = self.make_target_marker()
-        self.switch_button = self.make_switch_button()
 
     def load_font(self):
         if os.path.exists(Theme.number_font_path):
@@ -97,18 +96,3 @@ class Images:
 
         size = 2 * Theme.checker_radius
         return pygame.transform.smoothscale(big, (size, size))
-
-    def make_switch_button(self):
-        s = Theme.smooth_scale
-        w = Theme.button_width
-        h = Theme.button_height
-        c = Theme.button_color
-
-        big = pygame.Surface((w * s, h * s), pygame.SRCALPHA)
-        big.fill((c[0], c[1], c[2], 0))
-        pygame.draw.rect(big, c, big.get_rect(), border_radius=Theme.button_corner_radius * s)
-        button = pygame.transform.smoothscale(big, (w, h))
-
-        text = self.number_font.render("S", True, Theme.button_text_color)
-        button.blit(text, text.get_rect(center=(w // 2, h // 2)))
-        return button

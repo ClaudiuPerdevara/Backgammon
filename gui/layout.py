@@ -76,15 +76,3 @@ class Layout:
                 if not self.is_top(point) and self.middle_y <= y < self.play_area_bottom:
                     return point
         return None
-
-    def switch_button_pos(self):
-        x, y = self.dice_start()
-        total_width = 2 * Theme.dice_size + Theme.dice_gap
-        center_x = x + total_width // 2
-        bx = center_x - Theme.button_width // 2
-        by = y + Theme.dice_size + Theme.button_gap
-        return bx, by
-
-    def is_on_switch(self, x, y):
-        bx, by = self.switch_button_pos()
-        return bx <= x < bx + Theme.button_width and by <= y < by + Theme.button_height

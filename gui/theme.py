@@ -49,11 +49,3 @@ class Theme:
 
     #highlight destinatii
     target_color = (255, 215, 90, 110)
-
-    #buton switch
-    button_width = 110
-    button_height = 40
-    button_gap = 14
-    button_corner_radius = 12
-    button_color = (255, 255, 255, 30)
-    button_text_color = (225, 228, 232)
