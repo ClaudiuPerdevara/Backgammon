@@ -50,28 +50,15 @@ class Window:
         self.board.draw_targets(self.screen, self.state, targets, self.current)
         self.board.draw_selection(self.screen, self.state, self.selected)
         self.board.draw_dice(self.screen, self.dice)
-        self.board.draw_switch_button(self.screen, self.dice)
         self.board.draw_turn(self.screen, self.current)
         pygame.display.flip()
 
     def handle_click(self, x,y):
         if not self.dice.has_moves():
             return
-        if self.board.is_on_switch(x, y):  # click pe switch
-            self.dice.swap()
-            return
         point = self.board.point_at(x, y)
         if point is None:
             self.selected = None
-            return
-
-        if self.selected is not None and point == self.selected:  # al doilea click pe aceeasi piesa -> mut cu primul zar
-            d = self.dice.mutari_ramase[0]
-            if self.state.can_move(point, d, self.current):
-                self.state.move(point, d, self.current)
-                self.dice.use(d)
-                self.selected = None
-                self.check_and_turn()
             return
 
         if self.selected is not None:
