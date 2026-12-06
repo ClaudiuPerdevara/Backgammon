@@ -19,4 +19,8 @@ class Dice:
     def has_moves(self):
         return len(self.mutari_ramase) > 0
 
+    def reset(self):
+        self.zaruri = []
+        self.mutari_ramase = []
+
 
