@@ -23,4 +23,7 @@ class Dice:
         self.zaruri = []
         self.mutari_ramase = []
 
+    def swap(self):
+        self.zaruri.reverse()
+        self.mutari_ramase.reverse()
 

@@ -63,3 +63,12 @@ class BoardState:
                 if self.can_move(point, d, color):
                     return True
         return False
+
+    def possible_moves(self, point, color, dice_values):
+        targets = []
+        for d in dice_values:
+            if self.can_move(point, d, color):
+                t = self.target_point(point, d, color)
+                if t not in targets:
+                    targets.append(t)
+        return targets

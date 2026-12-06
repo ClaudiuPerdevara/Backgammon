@@ -79,3 +79,20 @@ class Board:
         name = "White" if current == 1 else "Black"
         text = self.images.number_font.render("Turn: " + name, True, Theme.number_color[:3])
         screen.blit(text, (self.layout.play_area_left, self.layout.play_area_top - 60))
+
+    def is_on_switch(self, x, y):
+        return self.layout.is_on_switch(x, y)
+
+    def draw_targets(self, screen, state, targets, color):
+        for t in targets:
+            if state.owner(t) == color:
+                idx = state.count(t)
+            else:
+                idx = 0
+            x, y = self.layout.checker_center(t, idx)
+            screen.blit(self.images.target_marker, (x - Theme.checker_radius, y - Theme.checker_radius))
+
+    def draw_switch_button(self, screen, dice):
+        if len(set(dice.mutari_ramase)) < 2: # apare doar daca am 2 zaruri diferite de folosit
+            return
+        screen.blit(self.images.switch_button, self.layout.switch_button_pos())
