@@ -1,3 +1,5 @@
+import copy
+
 import pygame
 from gui.board import Board
 from BoardState import BoardState
@@ -19,64 +21,215 @@ class Window:
         self.dice = Dice()
         self.current = BoardState.white # a cui e randul
         self.selected = None
+        self.skip_until = None
+
+        self.winner = None
+        self.points = 0
+        self.score = {1: 0, -1: 0}
+        self.start_rolls = []  # sumele de la inceput: [pc, eu]
+        self.first_roll = True
+        self.history = []  # pozele din tura asta, pt undo
+        self.turn_done = False  # astept confirm
+        self.dragging = False  # tin o piesa cu mouse-ul
+        self.legal = []  # mutarile permise acum
 
     def run(self):
         while self.running:
             self.handle_events()
+            self.update()
             self.draw()
             self.clock.tick(self.fps)
         pygame.quit()
 
     def handle_events(self):
         for event in pygame.event.get():
+
             if event.type == pygame.QUIT:
                 self.running = False
 
             if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
                 self.handle_click(event.pos[0], event.pos[1])
 
+            if event.type == pygame.MOUSEBUTTONUP and event.button == 1:
+                self.handle_release(event.pos[0], event.pos[1])
+
             if event.type == pygame.KEYDOWN and event.key == pygame.K_SPACE:
-                if not self.dice.has_moves():
-                    self.dice.roll()
-                    self.check_and_turn()
+                if self.winner is not None:
+                    self.new_game()
+                elif self.turn_done:
+                    self.end_turn()
+                elif not self.dice.has_moves():
+                    if self.first_roll:
+                        self.start_game()
+                    else:
+                        self.dice.roll()
+                        self.check_and_turn()
 
     def draw(self):
         targets = []
-        if self.selected is not None:
-            targets = self.state.possible_moves(self.selected, self.current, self.dice.mutari_ramase)
+        for point, d in self.legal:
+            if point == self.selected:
+                targets.append(self.state.target_point(point, d, self.current))
 
         self.board.draw(self.screen)
-        self.board.draw_checker(self.screen, self.state)
-        self.board.draw_targets(self.screen, self.state, targets, self.current)
-        self.board.draw_selection(self.screen, self.state, self.selected)
+        shown = self.state
+        if self.dragging:  # desenez tabla fara piesa pe care o tin
+            shown = copy.deepcopy(self.state)
+            shown.remove_piece(self.selected, self.current)
+
+        self.board.draw_checker(self.screen, shown)
+        self.board.draw_bar_checkers(self.screen, shown)
+        self.board.draw_targets(self.screen, shown, targets, self.current)
+        if not self.dragging:
+            self.board.draw_selection(self.screen, self.state, self.selected, self.current)
         self.board.draw_dice(self.screen, self.dice)
-        self.board.draw_turn(self.screen, self.current)
+        if not self.first_roll:  # inca nu stiu cine incepe
+            self.board.draw_turn(self.screen, self.current)
+        self.board.draw_off(self.screen, self.state, targets, self.current)
+        self.board.draw_score(self.screen, self.score)
+
+        if self.winner is not None:
+            name = "White" if self.winner == 1 else "Black"
+            self.board.draw_message(self.screen, f"{name} wins! +{self.points}  (SPACE = new game)")
+
+        if self.skip_until is not None:
+            self.board.draw_message(self.screen, "No valid moves")
+        if self.first_roll and self.winner is None:
+            self.board.draw_message(self.screen, self.start_message())
+
+        if self.turn_done and self.dice.has_moves():  # blocat dupa o mutare
+            self.board.draw_message(self.screen, "No valid moves")
+        if self.history:
+            self.board.draw_button(self.screen, "undo", "Undo")
+        if self.turn_done:
+            self.board.draw_button(self.screen, "confirm", "Confirm")
+
+        if self.dragging:
+            self.board.draw_dragged(self.screen, self.state, self.current)
+
         pygame.display.flip()
 
-    def handle_click(self, x,y):
-        if not self.dice.has_moves():
+    def handle_click(self, x, y):
+        button = self.board.button_at(x, y)
+        if button == "undo" and self.history:
+            self.undo()
             return
-        point = self.board.point_at(x, y)
+        if button == "confirm" and self.turn_done:
+            self.end_turn()
+            return
+
+        if not self.dice.has_moves() or self.skip_until is not None or self.turn_done:
+            return
+
+        point = self.mouse_point(x, y)
         if point is None:
             self.selected = None
             return
 
-        if self.selected is not None:
-            d = (self.selected - point) * self.current
-            if d in self.dice.mutari_ramase and self.state.can_move(self.selected, d, self.current):
-                self.state.move(self.selected, d, self.current)
-                self.dice.use(d)
-                self.selected = None
-                self.check_and_turn()
-                return
+        if self.selected is not None and self.try_move(point):
+            return
 
-        if self.state.owner(point) == self.current:
+        if self.state.can_select(point, self.current):
             self.selected = point
+            self.dragging = True  # am apasat pe o piesa
         else:
             self.selected = None
 
-    def check_and_turn(self):
-        if not self.state.has_any_move(self.current, self.dice.mutari_ramase):
-            self.dice.reset()
-            self.current = -self.current
+    def handle_release(self, x, y):  # am dat drumul la mouse
+        if not self.dragging:
+            return
+        self.dragging = False
+
+        point = self.mouse_point(x, y)
+        if point == self.selected:  # n-am tras-o nicaieri, ramane selectata
+            return
+        if point is None or not self.try_move(point):  # loc gresit, revine
             self.selected = None
+
+    def mouse_point(self, x, y):  # pixeli -> pozitie
+        if self.board.is_on_bar(x, y):
+            return self.state.bar_point(self.current)
+        if self.board.is_on_off(x, y, self.current):
+            return self.state.off_point(self.current)
+        return self.board.point_at(x, y)
+
+    def try_move(self, point):  # True daca am mutat piesa selectata pe point
+        for d in sorted(self.dice.mutari_ramase):  # incerc zarurile, de la mic la mare
+            if ((self.selected, d) in self.legal
+                    and self.state.target_point(self.selected, d, self.current) == point):
+                self.history.append((copy.deepcopy(self.state), self.dice.mutari_ramase.copy()))
+                self.state.move(self.selected, d, self.current)
+                self.dice.use(d)
+                self.selected = None
+
+                if self.state.has_won(self.current):
+                    self.finish_game()
+                else:
+                    self.check_and_turn()
+                return True
+        return False
+
+    def check_and_turn(self):
+        self.legal = self.state.legal_moves(self.current, self.dice.mutari_ramase)
+        if self.legal:
+            return
+        self.selected = None
+        if self.history:  # am mutat ceva -> astept confirm
+            self.turn_done = True
+        else:  # blocat din prima
+            self.skip_until = pygame.time.get_ticks() + 2000
+
+    def undo(self):
+        self.state, self.dice.mutari_ramase = self.history.pop()
+        self.legal = self.state.legal_moves(self.current, self.dice.mutari_ramase)
+        self.selected = None
+        self.turn_done = False
+
+    def end_turn(self):
+        self.dice.reset()
+        self.current = -self.current
+        self.skip_until = None
+        self.history = []
+        self.turn_done = False
+
+    def update(self):  # a trecut pauza de skip?
+        if self.skip_until is not None and pygame.time.get_ticks() >= self.skip_until:
+            self.end_turn()
+
+    def finish_game(self):
+        self.winner = self.current
+        self.points = self.state.win_points(self.winner)
+        self.score[self.winner] += self.points
+        self.dice.reset()
+        self.history = []
+
+    def new_game(self):
+        self.state = BoardState()  # tabla noua, scorul ramane
+        self.winner = None
+        self.first_roll = True
+
+    def start_game(self):  # la fiecare space, pana stiu cine incepe
+        if len(self.start_rolls) == 2:  # au dat amandoi
+            pc, player = self.start_rolls
+            self.start_rolls = []
+            if pc != player:
+                self.current = BoardState.white if player > pc else BoardState.black
+                self.first_roll = False
+                self.dice.roll()  # cine a castigat isi da zarurile
+                self.check_and_turn()
+                return
+
+        self.dice.roll_start()
+        self.start_rolls.append(sum(self.dice.zaruri))
+
+    def start_message(self):
+        if len(self.start_rolls) == 0:
+            return "SPACE = PC rolls"
+        if len(self.start_rolls) == 1:
+            return f"PC rolled {self.start_rolls[0]}. SPACE = your roll"
+
+        pc, player = self.start_rolls
+        if pc == player:
+            return f"PC {pc} - You {player}. Equal! SPACE = roll again"
+        name = "You start" if player > pc else "PC starts"
+        return f"PC {pc} - You {player}. {name}! SPACE = roll"

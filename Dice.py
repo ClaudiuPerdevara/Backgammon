@@ -23,3 +23,7 @@ class Dice:
         self.zaruri = []
         self.mutari_ramase = []
 
+    def roll_start(self): # arunc doar ca sa vad cine incepe, nu am mutari
+        self.roll()
+        self.mutari_ramase = []
+

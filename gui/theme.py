@@ -12,7 +12,7 @@ class Theme:
     checker_white_edge = (192, 184, 166)
     checker_black_color = (232, 98, 82)
     checker_black_edge = (168, 62, 52)
-    selection_color = (255, 215, 90)
+    selection_color = (170, 150, 230)
 
     # zaruri
     dice_size = 56
@@ -31,6 +31,7 @@ class Theme:
     # zona de joc
     play_area_height = 800
     checker_radius = 32
+    max_stack = 5
 
     # triunghiuri
     tr_width = 110
@@ -48,4 +49,8 @@ class Theme:
     number_offset = 22
 
     #highlight destinatii
-    target_color = (255, 215, 90, 110)
+    target_color = (170, 150, 230, 120)
+
+    # butoane
+    button_width = 110
+    button_height = 44

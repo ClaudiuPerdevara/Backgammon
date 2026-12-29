@@ -51,6 +51,7 @@ class Layout:
         return [(base_left, base_y), (base_right, base_y), (varf_x, varf_y)]
 
     def checker_center(self, point, index):
+        index = min(index, Theme.max_stack - 1)
         x = self.point_center_x(point)
         diameter = 2 * Theme.checker_radius + 1
 
@@ -75,4 +76,41 @@ class Layout:
                     return point
                 if not self.is_top(point) and self.middle_y <= y < self.play_area_bottom:
                     return point
+        return None
+
+    def is_on_bar(self, x, y): #am dat click pe bara?
+        return self.bar_left <= x < self.bar_right and self.play_area_top <= y < self.play_area_bottom
+
+    def bar_checker_center(self, color, index): # unde sta piesa pe bara
+        index = min(index, Theme.max_stack - 1)
+        x = (self.bar_left + self.bar_right) // 2
+        diameter = 2 * Theme.checker_radius + 1
+        offset = Theme.checker_radius + 10 + index * diameter
+        return x, self.middle_y - offset * color # la alb scad offset, piesele urca , la negru adun ca sa coboare piesele
+
+    def off_rect(self, color):
+        x = self.play_area_right + 40
+        if color == 1:
+            y = self.play_area_bottom - Theme.tr_height
+        else:
+            y = self.play_area_top
+        return x, y, 80, Theme.tr_height
+
+    def is_on_off(self, x, y, color):
+        left, top, width, height = self.off_rect(color)
+        return left <= x < left + width and top <= y < top + height
+
+    def button_rects(self): # unde sunt butoanele: stanga si dreapta zarurilor
+        dice_x, _ = self.dice_start()
+        dice_width = 2 * Theme.dice_size + Theme.dice_gap
+        y = self.middle_y - Theme.button_height // 2
+        return {
+            "undo": (dice_x - 20 - Theme.button_width, y, Theme.button_width, Theme.button_height),
+            "confirm": (dice_x + dice_width + 20, y, Theme.button_width, Theme.button_height),
+        }
+
+    def button_at(self, x, y): # pe ce buton am dat click
+        for name, (left, top, width, height) in self.button_rects().items():
+            if left <= x < left + width and top <= y < top + height:
+                return name
         return None
