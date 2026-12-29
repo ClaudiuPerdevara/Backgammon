@@ -76,3 +76,24 @@ class Layout:
                 if not self.is_top(point) and self.middle_y <= y < self.play_area_bottom:
                     return point
         return None
+
+    def is_on_bar(self, x, y): #am dat click pe bara?
+        return self.bar_left <= x < self.bar_right and self.play_area_top <= y < self.play_area_bottom
+
+    def bar_checker_center(self, color, index): # unde sta piesa pe bara
+        x = (self.bar_left + self.bar_right) // 2
+        diameter = 2 * Theme.checker_radius + 1
+        offset = Theme.checker_radius + 10 + index * diameter
+        return x, self.middle_y - offset * color # la alb scad offset, piesele urca , la negru adun ca sa coboare piesele
+
+    def off_rect(self, color):
+        x = self.play_area_right + 40
+        if color == 1:
+            y = self.play_area_bottom - Theme.tr_height
+        else:
+            y = self.play_area_top
+        return x, y, 80, Theme.tr_height
+
+    def is_on_off(self, x, y, color):
+        left, top, width, height = self.off_rect(color)
+        return left <= x < left + width and top <= y < top + height

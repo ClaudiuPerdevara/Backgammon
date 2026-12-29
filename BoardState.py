@@ -28,6 +28,13 @@ class BoardState:
             return self.black
         return None
 
+    def can_select(self, point, color): # daca am piese pe bara nu pot selecta piese de pe tabla
+        if point == self.off_point(color):  # iesirea nu e o piesa
+            return False
+        if point == self.bar_point(color):
+            return self.bar[color] > 0
+        return self.bar[color] == 0 and self.owner(point) == color
+
     def target_point(self, point, dice, color): # doar calc pozitia unde se duce
         target = point - dice * color # alb coboara (24 -> 1), negru urca (1 -> 24)
         if target < 1 or target > 24:
