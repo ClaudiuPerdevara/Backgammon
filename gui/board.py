@@ -55,9 +55,12 @@ class Board:
             else:
                 piece = self.images.black_checker
 
-            for idx in range(state.count(point)):
+            count = state.count(point)
+            for idx in range(min(count, Theme.max_stack)):  # cel mult 5
                 x, y = self.layout.checker_center(point, idx)
                 screen.blit(piece, (x - Theme.checker_radius, y - Theme.checker_radius))
+            if count > Theme.max_stack:  # sunt mai multe -> scriu cate
+                self.draw_count(screen, count, x, y)
 
     def draw_selection(self, screen, state, point, color):
         if point is None:
@@ -100,9 +103,12 @@ class Board:
         for color in (state.white, state.black):
             piece = self.images.white_checker if color == state.white else self.images.black_checker
 
-            for idx in range(state.bar[color]):
+            count = state.bar[color]
+            for idx in range(min(count, Theme.max_stack)):
                 x, y = self.layout.bar_checker_center(color, idx)
                 screen.blit(piece, (x - Theme.checker_radius, y - Theme.checker_radius))
+            if count > Theme.max_stack:  # sunt mai multe -> scriu cate
+                self.draw_count(screen, count, x, y)
 
 
     def draw_message(self, screen, message):
@@ -130,3 +136,26 @@ class Board:
 
             if color == current and state.off_point(color) in targets:  # pot scoate
                 pygame.draw.rect(screen, Theme.selection_color, (left, top, width, height), 3, border_radius=8)
+
+    def draw_score(self, screen, score):
+        text = self.images.number_font.render(f"White {score[1]} - {score[-1]} Black", True, Theme.number_color[:3])
+        x = self.layout.play_area_right - text.get_width()
+        screen.blit(text, (x, self.layout.play_area_top - 60))
+
+    def draw_count(self, screen, count, x, y): # numarul de piese, scris pe piesa
+        text = self.images.number_font.render(str(count), True, Theme.background_color)
+        screen.blit(text, text.get_rect(center=(x, y)))
+
+    def button_at(self, x, y):
+        return self.layout.button_at(x, y)
+
+    def draw_button(self, screen, name, text):
+        rect = pygame.Rect(self.layout.button_rects()[name])
+        pygame.draw.rect(screen, Theme.selection_color, rect, border_radius=10)
+        image = self.images.number_font.render(text, True, Theme.background_color)
+        screen.blit(image, image.get_rect(center=rect.center))
+
+    def draw_dragged(self, screen, state, color): # piesa de la cursor
+        piece = self.images.white_checker if color == state.white else self.images.black_checker
+        x, y = pygame.mouse.get_pos()
+        screen.blit(piece, (x - Theme.checker_radius, y - Theme.checker_radius))

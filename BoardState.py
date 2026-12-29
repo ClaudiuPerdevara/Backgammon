@@ -1,3 +1,6 @@
+import copy
+
+
 class BoardState:
 
     white = 1
@@ -58,13 +61,16 @@ class BoardState:
             return False
         return True
 
-    def move(self, point, dice, color): #mut
-        target = self.target_point(point, dice, color)
-
-        if point == self.bar_point(color):  # piesa pleaca de pe bara?
+    def remove_piece(self, point, color): # ridic piesa de pe bara sau de pe tabla
+        if point == self.bar_point(color):
             self.bar[color] -= 1
         else:
             self.points[point] -= color
+
+    def move(self, point, dice, color): #mut
+        target = self.target_point(point, dice, color)
+
+        self.remove_piece(point, color)
 
         if target == self.off_point(color):  # piesa iese de pe tabla
             self.off[color] += 1
@@ -76,23 +82,6 @@ class BoardState:
             #o pun pe bara
 
         self.points[target] += color #pun piesa mea
-
-    def has_any_move(self,color, dice_values): # verific daca mai poate face vreo miscare cu zarurile date
-        surse = [self.bar_point(color)] + list(range(1,25)) # la alb se pune 25 bara, la negru 0 bara + toate pozitiile
-        for point in surse:
-            for d in dice_values:
-                if self.can_move(point, d, color):
-                    return True
-        return False
-
-    def possible_moves(self, point, color, dice_values):
-        targets = []
-        for d in dice_values:
-            if self.can_move(point, d, color):
-                t = self.target_point(point, d, color)
-                if t not in targets:
-                    targets.append(t)
-        return targets
 
     def bar_point(self, color): # bara e o pozitie in afara tablei, 25 alb, 0 negru
         return 25 if color == self.white else 0
@@ -126,5 +115,56 @@ class BoardState:
         return True
 
 
+# -------------------------------------------- WIN
+
     def has_won(self, color):
         return self.off[color] == 15
+
+    def win_points(self, winner):
+        loser = -winner
+        if self.off[loser] > 0: #daca loserul a scos macar o piesa, winnerul ia doar un punct
+            return 1
+        if self.bar[loser] > 0: #daca nu a scos nimic si inca are piese pe bara
+            return 3
+        for point in self.home_points(winner):
+            if self.owner(point) == loser: #sau mai am piese in casa winnerului
+                return 3
+        return 2  # mart
+
+    def all_moves(self, color, dice_values): # toate mutarile posibile acum, ca (pozitie, zar)
+        moves = []
+        for point in [self.bar_point(color)] + list(range(1, 25)):
+            for d in set(dice_values): # la dubla incerc zarul o singura data
+                if self.can_move(point, d, color):
+                    moves.append((point, d))
+        return moves
+
+    def dice_used(self, point, dice, color, dice_values): # cate zaruri folosesc daca incep asa
+        after = copy.deepcopy(self) # incerc pe o copie
+        after.move(point, dice, color)
+        rest = list(dice_values)
+        rest.remove(dice) # zarul asta s-a consumat
+
+        best = 0
+        for next_point, next_dice in after.all_moves(color, rest):
+            best = max(best, after.dice_used(next_point, next_dice, color, rest))
+            if best == len(rest): # le folosesc pe toate, nu mai caut
+                break
+        return 1 + best
+
+    def legal_moves(self, color, dice_values): # doar mutarile cu care folosesc cele mai multe zaruri
+        moves = self.all_moves(color, dice_values)
+        if not moves:
+            return []
+
+        used = {} # mutare -> cate zaruri folosesc
+        for point, d in moves:
+            used[(point, d)] = self.dice_used(point, d, color, dice_values)
+
+        best = max(used.values())
+        legal = [move for move in moves if used[move] == best]
+
+        if best == 1: # merge un singur zar -> obligatoriu cel mare
+            biggest = max(d for point, d in legal)
+            legal = [(point, d) for point, d in legal if d == biggest]
+        return legal
