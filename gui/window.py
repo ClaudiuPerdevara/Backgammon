@@ -4,6 +4,7 @@ import pygame
 from gui.board import Board
 from BoardState import BoardState
 from Dice import Dice
+from AIPlayer import AIPlayer
 
 class Window:
     width = 1920
@@ -33,6 +34,9 @@ class Window:
         self.dragging = False  # tin o piesa cu mouse-ul
         self.legal = []  # mutarile permise acum
 
+        self.ai = AIPlayer(BoardState.black)
+        self.ai_next = 0
+
     def run(self):
         while self.running:
             self.handle_events()
@@ -56,6 +60,8 @@ class Window:
             if event.type == pygame.KEYDOWN and event.key == pygame.K_SPACE:
                 if self.winner is not None:
                     self.new_game()
+                elif self.is_ai_turn():
+                    pass
                 elif self.turn_done:
                     self.end_turn()
                 elif not self.dice.has_moves():
@@ -99,9 +105,9 @@ class Window:
 
         if self.turn_done and self.dice.has_moves():  # blocat dupa o mutare
             self.board.draw_message(self.screen, "No valid moves")
-        if self.history:
+        if self.history and not self.is_ai_turn():
             self.board.draw_button(self.screen, "undo", "Undo")
-        if self.turn_done:
+        if self.turn_done and not self.is_ai_turn():
             self.board.draw_button(self.screen, "confirm", "Confirm")
 
         if self.dragging:
@@ -110,6 +116,8 @@ class Window:
         pygame.display.flip()
 
     def handle_click(self, x, y):
+        if self.is_ai_turn():
+            return
         button = self.board.button_at(x, y)
         if button == "undo" and self.history:
             self.undo()
@@ -192,9 +200,28 @@ class Window:
         self.history = []
         self.turn_done = False
 
-    def update(self):  # a trecut pauza de skip?
-        if self.skip_until is not None and pygame.time.get_ticks() >= self.skip_until:
+    def update(self):
+        now = pygame.time.get_ticks()
+        if self.skip_until is not None: # pauza de "No valid moves"
+            if now >= self.skip_until:
+                self.end_turn()
+        elif self.is_ai_turn() and now >= self.ai_next:
+            self.ai_step()
+
+    def is_ai_turn(self):
+        return self.current == self.ai.color and not self.first_roll and self.winner is None
+
+    def ai_step(self):  # un singur pas al pc-ului
+        if self.turn_done:
             self.end_turn()
+        elif not self.dice.has_moves():
+            self.dice.roll()
+            self.check_and_turn()
+        else:
+            point, d = self.ai.choose_move(self.legal)
+            self.selected = point
+            self.try_move(self.state.target_point(point, d, self.current))
+        self.ai_next = pygame.time.get_ticks() + 700
 
     def finish_game(self):
         self.winner = self.current
