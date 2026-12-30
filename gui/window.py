@@ -10,6 +10,7 @@ class Window:
     width = 1920
     height = 1040
     fps = 60
+    match_points = 3
 
     def __init__(self):
         pygame.init()
@@ -36,6 +37,7 @@ class Window:
 
         self.ai = AIPlayer(BoardState.black)
         self.ai_next = 0
+        self.match_over = False
 
     def run(self):
         while self.running:
@@ -96,7 +98,11 @@ class Window:
 
         if self.winner is not None:
             name = "White" if self.winner == 1 else "Black"
-            self.board.draw_message(self.screen, f"{name} wins! +{self.points}  (SPACE = new game)")
+            if self.match_over:
+                message = f"{name} wins the match! (SPACE = new match)"
+            else:
+                message = f"{name} wins! +{self.points}  (SPACE = new game)"
+            self.board.draw_message(self.screen, message)
 
         if self.skip_until is not None:
             self.board.draw_message(self.screen, "No valid moves")
@@ -229,8 +235,12 @@ class Window:
         self.score[self.winner] += self.points
         self.dice.reset()
         self.history = []
+        self.match_over = self.score[self.winner] >= self.match_points
 
     def new_game(self):
+        if self.match_over:
+            self.score = {1: 0, -1: 0}
+            self.match_over = False
         self.state = BoardState()  # tabla noua, scorul ramane
         self.winner = None
         self.first_roll = True
