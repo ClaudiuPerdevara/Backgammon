@@ -4,6 +4,7 @@ from gui.theme import Theme
 class Layout:
     def __init__(self, screen_size):
         screen_width, screen_height = screen_size
+        self.screen_width = screen_width
 
         tr_per_row = 12
         self.play_area_width = (tr_per_row * Theme.tr_width + Theme.bar_width + 2 * Theme.bar_margin)
@@ -107,6 +108,8 @@ class Layout:
         return {
             "undo": (dice_x - 20 - Theme.button_width, y, Theme.button_width, Theme.button_height),
             "confirm": (dice_x + dice_width + 20, y, Theme.button_width, Theme.button_height),
+            "save": (self.screen_width - 130, 20, Theme.icon_size, Theme.icon_size),
+            "load": (self.screen_width - 70, 20, Theme.icon_size, Theme.icon_size),
         }
 
     def button_at(self, x, y): # pe ce buton am dat click

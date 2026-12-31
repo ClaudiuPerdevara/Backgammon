@@ -168,3 +168,15 @@ class BoardState:
             biggest = max(d for point, d in legal)
             legal = [(point, d) for point, d in legal if d == biggest]
         return legal
+
+    def to_dict(self):
+        return {
+            "points": self.points,
+            "bar": [self.bar[self.white], self.bar[self.black]],
+            "off": [self.off[self.white], self.off[self.black]],
+        }
+
+    def from_dict(self, data):
+        self.points = data["points"]
+        self.bar = {self.white: data["bar"][0], self.black: data["bar"][1]}
+        self.off = {self.white: data["off"][0], self.black: data["off"][1]}
