@@ -5,11 +5,13 @@ from gui.board import Board
 from BoardState import BoardState
 from Dice import Dice
 from AIPlayer import AIPlayer
+from GameStorage import GameStorage
 
 class Window:
     width = 1920
     height = 1040
     fps = 60
+    match_points = 3
 
     def __init__(self):
         pygame.init()
@@ -36,6 +38,11 @@ class Window:
 
         self.ai = AIPlayer(BoardState.black)
         self.ai_next = 0
+        self.match_over = False
+
+        self.storage = GameStorage()
+        self.notice = ""
+        self.notice_time = 0
 
     def run(self):
         while self.running:
@@ -71,6 +78,11 @@ class Window:
                         self.dice.roll()
                         self.check_and_turn()
 
+            if event.type == pygame.KEYDOWN and event.key == pygame.K_s:
+                self.save_game()
+            if event.type == pygame.KEYDOWN and event.key == pygame.K_l:
+                self.load_game()
+
     def draw(self):
         targets = []
         for point, d in self.legal:
@@ -96,7 +108,11 @@ class Window:
 
         if self.winner is not None:
             name = "White" if self.winner == 1 else "Black"
-            self.board.draw_message(self.screen, f"{name} wins! +{self.points}  (SPACE = new game)")
+            if self.match_over:
+                message = f"{name} wins the match! (SPACE = new match)"
+            else:
+                message = f"{name} wins! +{self.points}  (SPACE = new game)"
+            self.board.draw_message(self.screen, message)
 
         if self.skip_until is not None:
             self.board.draw_message(self.screen, "No valid moves")
@@ -113,12 +129,24 @@ class Window:
         if self.dragging:
             self.board.draw_dragged(self.screen, self.state, self.current)
 
+        self.board.draw_icons(self.screen)
+        if pygame.time.get_ticks() < self.notice_time:
+            self.board.draw_notice(self.screen, self.notice)
+
         pygame.display.flip()
 
     def handle_click(self, x, y):
+        button = self.board.button_at(x, y)
+        if button == "save":
+            self.save_game()
+            return
+        if button == "load":
+            self.load_game()
+            return
+
         if self.is_ai_turn():
             return
-        button = self.board.button_at(x, y)
+
         if button == "undo" and self.history:
             self.undo()
             return
@@ -229,8 +257,12 @@ class Window:
         self.score[self.winner] += self.points
         self.dice.reset()
         self.history = []
+        self.match_over = self.score[self.winner] >= self.match_points
 
     def new_game(self):
+        if self.match_over:
+            self.score = {1: 0, -1: 0}
+            self.match_over = False
         self.state = BoardState()  # tabla noua, scorul ramane
         self.winner = None
         self.first_roll = True
@@ -260,3 +292,51 @@ class Window:
             return f"PC {pc} - You {player}. Equal! SPACE = roll again"
         name = "You start" if player > pc else "PC starts"
         return f"PC {pc} - You {player}. {name}! SPACE = roll"
+
+    # --------------------------------SAVE
+
+    def show_notice(self, text):
+        self.notice = text
+        self.notice_time = pygame.time.get_ticks() + 1500
+
+    def save_game(self):
+        self.storage.save({
+            "board": self.state.to_dict(),
+            "dice": self.dice.zaruri,
+            "moves_left": self.dice.mutari_ramase,
+            "current": self.current,
+            "score": [self.score[1], self.score[-1]],
+            "first_roll": self.first_roll,
+            "start_rolls": self.start_rolls,
+            "turn_done": self.turn_done,
+            "winner": self.winner,
+            "points": self.points,
+            "match_over": self.match_over,
+        })
+        self.show_notice("Game saved")
+
+    def load_game(self):
+        data = self.storage.load()
+        if data is None:
+            self.show_notice("No saved game")
+            return
+
+        self.state.from_dict(data["board"])
+        self.dice.zaruri = data["dice"]
+        self.dice.mutari_ramase = data["moves_left"]
+        self.current = data["current"]
+        self.score = {1: data["score"][0], -1: data["score"][1]}
+        self.first_roll = data["first_roll"]
+        self.start_rolls = data["start_rolls"]
+        self.turn_done = data["turn_done"]
+        self.winner = data["winner"]
+        self.points = data["points"]
+        self.match_over = data["match_over"]
+
+        self.selected = None # nu se salveaza, o iau de la zero
+        self.dragging = False
+        self.history = []
+        self.skip_until = None
+        if self.dice.has_moves() and not self.turn_done:
+            self.check_and_turn() # recalculez mutarile legale
+        self.show_notice("Game loaded")

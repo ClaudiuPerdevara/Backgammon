@@ -54,3 +54,4 @@ class Theme:
     # butoane
     button_width = 110
     button_height = 44
+    icon_size = 44

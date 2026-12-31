@@ -159,3 +159,13 @@ class Board:
         piece = self.images.white_checker if color == state.white else self.images.black_checker
         x, y = pygame.mouse.get_pos()
         screen.blit(piece, (x - Theme.checker_radius, y - Theme.checker_radius))
+
+    def draw_icons(self, screen):
+        for name, icon in self.images.icons.items():
+            left, top, _, _ = self.layout.button_rects()[name]
+            screen.blit(icon, (left, top))
+
+    def draw_notice(self, screen, text):
+        image = self.images.number_font.render(text, True, Theme.selection_color)
+        center_x = (self.layout.bar_left + self.layout.bar_right) // 2
+        screen.blit(image, image.get_rect(center=(center_x, self.layout.play_area_top - 48)))

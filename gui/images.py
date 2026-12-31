@@ -34,6 +34,7 @@ class Images:
             self.dice[value] = self.make_dice(value)
 
         self.target_marker = self.make_target_marker()
+        self.icons = {"save": self.load_icon("save"), "load": self.load_icon("load")}
 
     def load_font(self):
         if os.path.exists(Theme.number_font_path):
@@ -96,3 +97,8 @@ class Images:
 
         size = 2 * Theme.checker_radius
         return pygame.transform.smoothscale(big, (size, size))
+
+    def load_icon(self, name):
+        image = pygame.image.load(os.path.join("assets", "icons", name + ".png")).convert_alpha()
+        image.fill(Theme.number_color[:3], special_flags=pygame.BLEND_RGB_MAX) # negru -> deschis
+        return pygame.transform.smoothscale(image, (Theme.icon_size, Theme.icon_size))
